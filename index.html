@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>Crew Break Time Calculator — v3.3</title>
+<title>Crew Break Time Calculator — v3.3.1</title>
 <style>
   :root {
     --bg: #f3f5f9;
@@ -39,13 +39,16 @@
   .row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; margin: 10px 0; font-size: 11.5pt; }
   .mini { color: var(--muted); font-size: 10.5pt; }
   .hint { color: var(--muted); font-style: italic; font-size: 10.5pt; text-transform: none; }
-  input[type=time], input[type=text], select {
+  input[type=time], input[type=number], select {
     font: inherit; font-size: 11.5pt; color: var(--ink);
     background: #f8fafc; border: 1.5px solid #cbd5e1; border-radius: 8px; padding: 7px 10px;
     transition: border-color .15s, box-shadow .15s;
   }
   input[type=time] { width: 104px; }
-  input[type=text] { width: 120px; }
+  input[type=number] { width: 110px; }
+  input[type=number]::-webkit-inner-spin-button,
+  input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+  input[type=number] { -moz-appearance: textfield; appearance: textfield; }
   input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; }
   input:focus, select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(240, 20, 40, .15); }
   .btns { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; }
@@ -84,29 +87,29 @@
 <body>
 
 <div class="no-print">
-  <b>How to use:</b> enter when the 1st service <b>ends</b> → the mid service <b>duration</b> if applicable (e.g. 30 — it ticks the box for you) →
-  the estimated <b>duration of the 2nd service</b> → the <b>landing ETA</b>. The 2nd service start and both break windows are worked out
-  so the breaks are equal and never overlap. Works offline.
+  <b>How to use:</b> enter when the 1st service <b>ends</b> → the mid service <b>duration in minutes</b> if applicable
+  (e.g. 30 — it ticks the box for you) → the estimated <b>2nd service duration in minutes</b> → the <b>landing ETA</b>.
+  The 2nd service start and both break windows are worked out so the breaks are equal and never overlap. Works offline.
 </div>
 
 <header class="hero">
   <h1>✈ Crew Break Time Calculator</h1>
-  <p class="sub">v3.3 · equal split · sliding mid service · exclusive breaks · ETA-anchored 2nd service</p>
+  <p class="sub">v3.3.1 · equal split · sliding mid service · exclusive breaks · numbers-only durations</p>
 </header>
 
 <section class="card">
-  <h2>Inputs <span class="hint">· times HH:MM · durations in minutes or H:MM</span></h2>
+  <h2>Inputs <span class="hint">· times HH:MM · durations in minutes</span></h2>
   <div class="row">
     <b>1st Service</b>
     <span><span class="mini">Ends at&nbsp;</span><input type="time" id="s1end"></span>
   </div>
   <div class="row">
     <label><input type="checkbox" id="midEn" onchange="syncMid()" onclick="syncMid()"> <b>Mid service applies</b></label>
-    <span><span class="mini">Allotted time&nbsp;</span><input type="text" id="dmid" placeholder="e.g. 30 or 1:00" oninput="syncMid()"></span>
+    <span><span class="mini">Allotted time (min)&nbsp;</span><input type="number" id="dmid" placeholder="e.g. 30" min="1" inputmode="numeric" oninput="syncMid()"></span>
   </div>
   <div class="row">
     <b>2nd Service</b>
-    <span><span class="mini">Est. duration&nbsp;</span><input type="text" id="s2dur" placeholder="e.g. 40 or 0:40"></span>
+    <span><span class="mini">Est. duration (min)&nbsp;</span><input type="number" id="s2dur" placeholder="e.g. 40" min="1" inputmode="numeric"></span>
     <span class="hint">ends at landing</span>
   </div>
   <div class="row">
@@ -159,14 +162,8 @@ function parseTime(v){
 }
 
 function parseDuration(v){
-  if(!v) return null;
-  v = v.trim().replace('.', ':').replace(/\s+/g, '');
-  if(v.includes(':')){
-    const p = v.split(':');
-    if(p.length !== 2 || !/^\d{1,2}$/.test(p[0]) || !/^\d{1,2}$/.test(p[1])) return null;
-    const d = +p[0] * 60 + +p[1];
-    return d > 0 ? d : null;
-  }
+  if(v === null || v === undefined || v === '') return null;
+  v = String(v).trim().replace(/\s+/g, '');
   if(/^\d+$/.test(v)){
     const d = +v;
     return d > 0 ? d : null;
@@ -187,7 +184,7 @@ function dur(m){
 function syncMid(){
   const midEn = document.getElementById('midEn');
   const dmid  = document.getElementById('dmid');
-  if(dmid.value.trim() !== '') midEn.checked = true;   // typing a time ticks the box
+  if(dmid.value.trim() !== '') midEn.checked = true;   // typing a number ticks the box
   if(!midEn.checked) dmid.value = '';                  // un-ticking clears the field
 }
 
@@ -234,19 +231,19 @@ function calc(){
   if(landM - s1endV > 1080)
     warn.push('Landing is more than 18 h after the 1st service ends — check for a typing error.');
 
-  // --- mid service duration (optional) ---------------------------------------
+  // --- mid service duration (optional, minutes) -------------------------------
   const dmidRaw = document.getElementById('dmid').value;
   const dmid = parseDuration(dmidRaw);
   const midEn = document.getElementById('midEn').checked || dmidRaw.trim() !== '';
   if(midEn && dmid === null){
-    fail('<div class="warn">Mid service is selected — enter the allotted time, e.g. 30 or 1:00.</div>');
+    fail('<div class="warn">Mid service is selected — enter the allotted time in minutes, e.g. 30.</div>');
     return;
   }
 
-  // --- 2nd service duration ---------------------------------------------------
+  // --- 2nd service duration (minutes) -----------------------------------------
   const s2dur = parseDuration(document.getElementById('s2dur').value);
   if(s2dur === null){
-    fail('<div class="warn">Missing or invalid input: estimated 2nd service duration, e.g. 40 or 0:40.</div>');
+    fail('<div class="warn">Missing or invalid input: estimated 2nd service duration in minutes, e.g. 40.</div>');
     return;
   }
 
