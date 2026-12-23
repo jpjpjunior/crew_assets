@@ -1,8 +1,8 @@
-<!DOCTYPE html>
+!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>Crew Break Time Calculator — v3.3.1</title>
+<title>Crew Break Time Calculator — v3.4</title>
 <style>
   :root {
     --bg: #f3f5f9;
@@ -39,12 +39,12 @@
   .row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; margin: 10px 0; font-size: 11.5pt; }
   .mini { color: var(--muted); font-size: 10.5pt; }
   .hint { color: var(--muted); font-style: italic; font-size: 10.5pt; text-transform: none; }
-  input[type=time], input[type=number], select {
+  input[type=text], input[type=number], select {
     font: inherit; font-size: 11.5pt; color: var(--ink);
     background: #f8fafc; border: 1.5px solid #cbd5e1; border-radius: 8px; padding: 7px 10px;
     transition: border-color .15s, box-shadow .15s;
   }
-  input[type=time] { width: 104px; }
+  input[type=text] { width: 104px; }
   input[type=number] { width: 110px; }
   input[type=number]::-webkit-inner-spin-button,
   input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
@@ -87,21 +87,21 @@
 <body>
 
 <div class="no-print">
-  <b>How to use:</b> enter when the 1st service <b>ends</b> → the mid service <b>duration in minutes</b> if applicable
-  (e.g. 30 — it ticks the box for you) → the estimated <b>2nd service duration in minutes</b> → the <b>landing ETA</b>.
-  The 2nd service start and both break windows are worked out so the breaks are equal and never overlap. Works offline.
+  <b>How to use:</b> enter times as <b>24-hour</b> — 4 digits is quickest (<b>2130</b> = 21:30; even <b>21</b> becomes 21:00) — or with a colon on a computer.
+  Then: mid service <b>duration in minutes</b> if applicable (e.g. 30) → estimated <b>2nd service duration in minutes</b> → <b>landing ETA</b>.
+  Both breaks come out equal and never overlap. Works offline.
 </div>
 
 <header class="hero">
   <h1>✈ Crew Break Time Calculator</h1>
-  <p class="sub">v3.3.1 · equal split · sliding mid service · exclusive breaks · numbers-only durations</p>
+  <p class="sub">v3.4 · equal split · sliding mid service · exclusive breaks · 24-hour entry</p>
 </header>
 
 <section class="card">
-  <h2>Inputs <span class="hint">· times HH:MM · durations in minutes</span></h2>
+  <h2>Inputs <span class="hint">· 24-hour clock · durations in minutes</span></h2>
   <div class="row">
     <b>1st Service</b>
-    <span><span class="mini">Ends at&nbsp;</span><input type="time" id="s1end"></span>
+    <span><span class="mini">Ends at (24h)&nbsp;</span><input type="text" id="s1end" placeholder="e.g. 2130" maxlength="5" inputmode="numeric" oninput="tidyTime(this)" onblur="snapTime(this)"></span>
   </div>
   <div class="row">
     <label><input type="checkbox" id="midEn" onchange="syncMid()" onclick="syncMid()"> <b>Mid service applies</b></label>
@@ -114,7 +114,7 @@
   </div>
   <div class="row">
     <b>Landing (ETA)</b>
-    <input type="time" id="land">
+    <input type="text" id="land" placeholder="e.g. 0320" maxlength="5" inputmode="numeric" oninput="tidyTime(this)" onblur="snapTime(this)">
     <span class="hint">2nd service start is worked back from here</span>
   </div>
   <div class="row">
@@ -180,6 +180,20 @@ function dur(m){
   return (Math.floor(m / 60) ? Math.floor(m / 60) + 'h ' : '') + String(m % 60).padStart(2, '0') + 'm';
 }
 
+/* 24-hour time entry: digits only while typing, snapped to HH:MM on leaving the field */
+function tidyTime(el){
+  const raw = el.value;
+  const v = raw.replace(/[^\d]/g, '').slice(0, 4);
+  if(v !== raw) el.value = v;                          // strip anything that isn't a digit
+}
+function snapTime(el){
+  let v = el.value.replace(/[^\d]/g, '').slice(0, 4);
+  if(v.length === 0) return;
+  if(v.length <= 2) v = v.padStart(2, '0') + '00';     // "21" -> 21:00, "9" -> 09:00
+  else v = v.padStart(4, '0');                          // "930" -> 09:30
+  el.value = v.slice(0, 2) + ':' + v.slice(2);
+}
+
 /* Keep the checkbox and duration field in step — works on touch devices */
 function syncMid(){
   const midEn = document.getElementById('midEn');
@@ -216,14 +230,14 @@ function calc(){
   // --- 1st service end (anchor 1) ------------------------------------------
   const s1endV = parseTime(document.getElementById('s1end').value);
   if(s1endV === null){
-    fail('<div class="warn">Missing or invalid input: 1st Service end time.</div>');
+    fail('<div class="warn">Missing or invalid input: 1st Service end time (24h, e.g. 21:30).</div>');
     return;
   }
 
   // --- landing ETA (anchor 2, may be next day) ------------------------------
   const landV = parseTime(document.getElementById('land').value);
   if(landV === null){
-    fail('<div class="warn">Missing or invalid input: Landing (ETA).</div>');
+    fail('<div class="warn">Missing or invalid input: Landing (ETA), 24h (e.g. 03:20).</div>');
     return;
   }
   let landM = landV;
